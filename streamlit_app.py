@@ -6,9 +6,27 @@ import streamlit as st
 from prediction import SETTINGS, load_pipeline, predict_frame, monitoring_summary
 
 st.set_page_config(page_title='TNR incident prediction', page_icon=':material/train:', layout='wide')
-st.title('TNR incident prediction')
-st.caption('Assess a station stop using passenger demand, service and weather conditions.')
-st.info('Coursework demonstration. Predictions support human review and are not a validated railway safety system.')
+with st.sidebar:
+    st.title('TNR', icon=':material/train:')
+    st.caption('INCIDENT PREDICTION')
+    st.badge('Research demonstration', icon=':material/science:', color='blue')
+    st.space('small')
+    st.subheader('From inputs to insight')
+    st.markdown('**01 / Describe the stop**  \nRoute, passenger demand and weather.')
+    st.markdown('**02 / Estimate the risk**  \nApply the trained incident model.')
+    st.markdown('**03 / Review the result**  \nUse the estimate to support human review.')
+    with st.container(border=True):
+        st.markdown('**Model at a glance**')
+        st.caption('Random Forest | Azuma services | 2023-2024')
+        st.metric('Alert threshold', f"{SETTINGS['threshold']:.2%}")
+    st.caption('Coursework demonstration only. Not a validated railway safety system.')
+
+st.caption('TNR / APPLIED AI')
+st.title('Every stop. Better informed.')
+st.markdown('Explore incident risk from service conditions, passenger demand and weather.')
+with st.container(horizontal=True):
+    st.badge('Saved model', icon=':material/model_training:', color='blue')
+    st.badge('Human review required', icon=':material/verified_user:', color='orange')
 
 for name, value in {'events': [], 'single_result': None, 'batch_result': None}.items():
     if name not in st.session_state:
@@ -41,14 +59,15 @@ def numeric(label, field, minimum=None, maximum=None, integer=False):
 
 
 view = st.segmented_control('Workspace', ['Single prediction', 'Batch prediction', 'Session monitoring', 'Model information'],
-                            default='Single prediction', key='view')
+                            default='Single prediction', key='view', required=True, width='stretch')
 
 if view == 'Single prediction':
-    st.subheader('Enter station conditions')
+    st.subheader('Assess a station stop', icon=':material/train:')
     st.caption('Inputs start with synthetic demonstration values. Review all fields before submitting.')
-    with st.form('prediction_form'):
+    inputs, output = st.columns([2, 1], gap='large')
+    with inputs, st.form('prediction_form'):
         row = {}
-        st.markdown('#### Route and schedule')
+        st.subheader('01 / Route and schedule', icon=':material/route:')
         a, b, c = st.columns(3)
         with a:
             row['origin'] = category('Origin station code', 'origin')
@@ -64,7 +83,7 @@ if view == 'Single prediction':
             row['year'] = numeric('Year', 'year', 2000, 2100, integer=True)
             row['month'] = category('Month', 'month')
             row['day'] = category('Weekday', 'day')
-        st.markdown('#### Passenger demand')
+        st.subheader('02 / Passenger demand', icon=':material/groups:')
         a, b = st.columns(2)
         with a:
             row['on_train_bookings'] = numeric('Boarding bookings', 'on_train_bookings', 0)
@@ -72,7 +91,7 @@ if view == 'Single prediction':
         with b:
             row['off_train_bookings'] = numeric('Alighting bookings', 'off_train_bookings', 0)
             row['off_train_forecast'] = numeric('Alighting forecast', 'off_train_forecast', 0)
-        with st.expander('Weather conditions', expanded=False):
+        with st.expander('03 / Weather conditions', expanded=True, icon=':material/cloud:'):
             st.caption('Weather units follow the dataset assumptions: temperature in Celsius, pressure in hPa, wind in m/s and precipitation in mm.')
             a, b, c = st.columns(3)
             with a:
@@ -89,7 +108,7 @@ if view == 'Single prediction':
                 row['rain_1h'] = numeric('Rain in the last hour', 'rain_1h', 0)
                 row['snow_1h'] = numeric('Snow in the last hour', 'snow_1h', 0)
                 row['clouds_all'] = numeric('Cloud cover (%)', 'clouds_all', 0, 100)
-        submitted = st.form_submit_button('Predict incident risk', type='primary', icon=':material/analytics:', key='predict_single')
+        submitted = st.form_submit_button('Predict incident risk', type='primary', icon=':material/analytics:', key='predict_single', width='stretch')
     if submitted:
         try:
             result, notices, event = predict_frame(pd.DataFrame([row]), cached_pipeline())
@@ -98,27 +117,35 @@ if view == 'Single prediction':
         except ValueError as error:
             st.session_state.single_result = None
             st.error(str(error))
-    if st.session_state.single_result is not None:
-        result, notices = st.session_state.single_result
-        st.subheader('Last submitted prediction')
-        with st.container(horizontal=True):
-            st.metric('Estimated incident probability', f"{result.iloc[0].incident_probability:.1%}", border=True)
-            st.metric('Decision threshold', f"{SETTINGS['threshold']:.2%}", border=True)
-        if result.iloc[0].decision == 'Review suggested':
-            st.warning('Review suggested: this record meets the model alert threshold.')
+    with output, st.container(border=True):
+        if st.session_state.single_result is not None:
+            result, notices = st.session_state.single_result
+            st.subheader('Prediction result', icon=':material/analytics:')
+            st.caption('Based on the last submitted inputs.')
+            with st.container():
+                st.metric('Estimated incident probability', f"{result.iloc[0].incident_probability:.1%}", border=True)
+                st.metric('Decision threshold', f"{SETTINGS['threshold']:.2%}", border=True)
+            if result.iloc[0].decision == 'Review suggested':
+                st.warning('Review suggested: this record meets the model alert threshold.')
+            else:
+                st.success('Below alert threshold. This does not guarantee that no incident will occur.')
+            for notice in notices:
+                st.warning(notice)
+
         else:
-            st.success('Below alert threshold. This does not guarantee that no incident will occur.')
-        for notice in notices:
-            st.warning(notice)
+            st.subheader('Your result appears here', icon=':material/query_stats:')
+            st.caption('Review the example values, enter your conditions and select Predict incident risk.')
+            st.metric('Estimated incident probability', 'â€”', border=True)
+            st.caption('Results include the probability, alert decision and any input-quality warnings.')
 
 elif view == 'Batch prediction':
-    st.subheader('Predict from a CSV')
+    st.subheader('Assess multiple stops', icon=':material/upload_file:')
     st.caption('Up to 1,000 records and 2 MB. Upload the input columns in the template; results contain row numbers rather than your input data.')
     template = pd.DataFrame([SETTINGS['example']]).to_csv(index=False)
     st.download_button('Download synthetic input template', template, 'tnr_input_template.csv', mime='text/csv', key='template')
     with st.form('batch_form'):
         uploaded = st.file_uploader('Input CSV', type=['csv'], key='input_csv')
-        submitted = st.form_submit_button('Predict batch', type='primary', key='predict_batch')
+        submitted = st.form_submit_button('Predict batch', type='primary', key='predict_batch', icon=':material/analytics:', width='stretch')
     if submitted:
         st.session_state.batch_result = None
         if uploaded is None:
@@ -141,13 +168,13 @@ elif view == 'Batch prediction':
         st.download_button('Download predictions', result.to_csv(index=False), 'tnr_predictions.csv', mime='text/csv', key='download_predictions')
 
 elif view == 'Session monitoring':
-    st.subheader('Session monitoring')
+    st.subheader('Monitor this session', icon=':material/monitoring:')
     st.caption('Only your latest 50 prediction requests in this session. Refreshing or leaving may reset these records; download the summary to retain it.')
     summary, drift = monitoring_summary(st.session_state.events)
     if not summary:
         st.info('Make a prediction to see session monitoring.')
     else:
-        with st.container(horizontal=True):
+        with st.grid(3):
             st.metric('Records processed', f"{summary['records']:,}", border=True)
             st.metric('Alert rate', f"{summary['alert_rate']:.1%}", border=True)
             st.metric('95th percentile request time', f"{summary['p95_latency_ms']:.0f} ms", border=True)
@@ -163,11 +190,11 @@ elif view == 'Session monitoring':
     st.info('Live accuracy cannot be measured here because verified incident outcomes are not collected.')
 
 else:
-    st.subheader('Model information')
+    st.subheader('Understand the model', icon=':material/model_training:')
     st.markdown('Random Forest with training-fitted preprocessing and a development-selected F2 threshold. Training data covers 2023-2024 and the Azuma train class.')
     metrics = SETTINGS['test_metrics']
     st.markdown('#### Held-out test performance')
-    with st.container(horizontal=True):
+    with st.grid(3):
         st.metric('Incident recall', f"{metrics['recall']:.1%}", border=True)
         st.metric('Alert precision', f"{metrics['precision']:.1%}", border=True)
         st.metric('Average precision', f"{metrics['AP']:.3f}", border=True)
@@ -175,3 +202,6 @@ else:
     st.markdown('The probability is a model estimate, not a calibrated guarantee. Use only information available before an incident. Weather units and feature timing need confirmation from the original data documentation.')
     st.caption('Model run: '+SETTINGS['run_id'])
     st.caption('No retraining occurs in this app. Uploaded records are processed in memory; session monitoring stores aggregates only.')
+
+st.space('small')
+st.caption('TNR incident prediction | MSc Applied AI | Estimates support review, not safety decisions.')

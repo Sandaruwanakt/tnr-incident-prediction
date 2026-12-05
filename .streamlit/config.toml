@@ -3,3 +3,45 @@ maxUploadSize = 2
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+font = "sans-serif"
+baseRadius = "10px"
+buttonRadius = "8px"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+headingFontSizes = ["2.7rem", "1.8rem", "1.2rem", "1rem", "0.9rem", "0.8rem"]
+metricValueFontSize = "2.4rem"
+metricValueFontWeight = 700
+paddingTop = "1.5rem"
+paddingBottom = "2rem"
+
+[theme.light]
+primaryColor = "#0F766E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#102A43"
+borderColor = "#CBD5E1"
+linkColor = "#0F766E"
+dataframeHeaderBackgroundColor = "#E2E8F0"
+dataframeHeaderTextColor = "#102A43"
+
+[theme.dark]
+primaryColor = "#0F766E"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#172538"
+textColor = "#F1F5F9"
+borderColor = "#52657A"
+linkColor = "#5EEAD4"
+dataframeHeaderBackgroundColor = "#172538"
+dataframeHeaderTextColor = "#F1F5F9"
+
+[theme.sidebar]
+backgroundColor = "#102A43"
+secondaryBackgroundColor = "#1D3C55"
+textColor = "#F1F5F9"
+primaryColor = "#0F766E"
+linkColor = "#5EEAD4"
+borderColor = "#627D98"
+codeBackgroundColor = "#1D3C55"
+codeTextColor = "#F1F5F9"
+paddingTop = "1rem"
