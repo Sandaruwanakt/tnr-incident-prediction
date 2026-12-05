@@ -122,20 +122,30 @@ if view == 'Single prediction':
             result, notices = st.session_state.single_result
             st.subheader('Prediction result', icon=':material/analytics:')
             st.caption('Based on the last submitted inputs.')
-            with st.container():
-                st.metric('Estimated incident probability', f"{result.iloc[0].incident_probability:.1%}", border=True)
-                st.metric('Decision threshold', f"{SETTINGS['threshold']:.2%}", border=True)
-            if result.iloc[0].decision == 'Review suggested':
-                st.warning('Review suggested: this record meets the model alert threshold.')
+            probability = float(result.iloc[0].incident_probability)
+            threshold = float(SETTINGS['threshold'])
+            st.metric('Estimated incident probability', f"{probability:.2%}", border=True)
+            st.metric('Alert threshold', f"{threshold:.2%}", border=True)
+            if probability >= threshold:
+                st.warning('Review suggested', icon=':material/fact_check:')
+                st.write('The estimated probability meets or exceeds the alert threshold. '
+                         'This is a suggestion for staff to review the station conditions, '
+                         'not confirmation that an incident will happen.')
             else:
-                st.success('Below alert threshold. This does not guarantee that no incident will occur.')
+                st.info('Below alert threshold', icon=':material/info:')
+                st.write('The estimated probability is below the alert threshold, so this record '
+                         'does not trigger a model alert. An incident can still occur; '
+                         'continue normal operational checks.')
+            st.caption('The threshold was selected to prioritise incident detection. '
+                       'Decisions use unrounded values; displayed percentages are rounded.')
+            st.caption('This probability is a model estimate, not a calibrated guarantee.')
             for notice in notices:
                 st.warning(notice)
 
         else:
             st.subheader('Your result appears here', icon=':material/query_stats:')
             st.caption('Review the example values, enter your conditions and select Predict incident risk.')
-            st.metric('Estimated incident probability', 'â€”', border=True)
+            st.metric('Estimated incident probability', 'Not calculated', border=True)
             st.caption('Results include the probability, alert decision and any input-quality warnings.')
 
 elif view == 'Batch prediction':
