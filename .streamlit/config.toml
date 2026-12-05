@@ -5,7 +5,17 @@ maxUploadSize = 2
 gatherUsageStats = false
 
 [theme]
-font = "sans-serif"
+base = "dark"
+primaryColor = "#0F766E"
+backgroundColor = "#071522"
+secondaryBackgroundColor = "#172F43"
+textColor = "#F1F5F9"
+borderColor = "#587286"
+linkColor = "#5EEAD4"
+dataframeHeaderBackgroundColor = "#1B3B50"
+dataframeHeaderTextColor = "#F1F5F9"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap"
 baseRadius = "14px"
 buttonRadius = "10px"
 headingFontWeights = [700, 600, 600, 600, 600, 600]
@@ -15,28 +25,8 @@ metricValueFontWeight = 700
 paddingTop = "1.5rem"
 paddingBottom = "2rem"
 
-[theme.light]
-primaryColor = "#0F766E"
-backgroundColor = "#F5F8FA"
-secondaryBackgroundColor = "#EAF1F5"
-textColor = "#102A43"
-borderColor = "#CBD5E1"
-linkColor = "#0F766E"
-dataframeHeaderBackgroundColor = "#E2E8F0"
-dataframeHeaderTextColor = "#102A43"
-
-[theme.dark]
-primaryColor = "#0F766E"
-backgroundColor = "#0B1220"
-secondaryBackgroundColor = "#172538"
-textColor = "#F1F5F9"
-borderColor = "#52657A"
-linkColor = "#5EEAD4"
-dataframeHeaderBackgroundColor = "#172538"
-dataframeHeaderTextColor = "#F1F5F9"
-
 [theme.sidebar]
-backgroundColor = "#102A43"
+backgroundColor = "#0A1C2C"
 secondaryBackgroundColor = "#1D3C55"
 textColor = "#F1F5F9"
 primaryColor = "#0F766E"
