@@ -1,11 +1,33 @@
 """Streamlit interface for the saved TNR model. AI-assisted coursework code."""
 import io
 import json
+import base64
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 from prediction import SETTINGS, load_pipeline, predict_frame, monitoring_summary
 
-st.set_page_config(page_title='TNR incident prediction', page_icon=':material/train:', layout='wide')
+st.set_page_config(page_title='Rail Incident Insights', page_icon=':material/train:', layout='wide')
+
+
+@st.cache_data(max_entries=1)
+def hero_background():
+    return base64.b64encode((Path(__file__).parent / 'assets' / 'railway-background.png').read_bytes()).decode('ascii')
+
+
+# Scope the requested image styling to our own container, not Streamlit internals.
+st.html(f'''<style>
+.st-key-rail_hero {{
+    background: linear-gradient(90deg, rgba(5,20,34,.92), rgba(5,20,34,.55)),
+                url("data:image/png;base64,{hero_background()}") center 58% / cover;
+    padding: clamp(1.5rem, 4vw, 3.5rem);
+    border-radius: 20px;
+    border: 1px solid #35566b;
+    box-shadow: 0 12px 32px rgba(5,20,34,.15);
+}}
+.st-key-rail_hero h1 {{ color: #ffffff; letter-spacing: -.035em; }}
+.st-key-rail_hero p {{ color: #e2edf4; max-width: 38rem; font-size: 1.08rem; }}
+</style>''')
 with st.sidebar:
     st.title('TNR', icon=':material/train:')
     st.caption('INCIDENT PREDICTION')
@@ -21,9 +43,11 @@ with st.sidebar:
         st.metric('Alert threshold', f"{SETTINGS['threshold']:.2%}")
     st.caption('Coursework demonstration only. Not a validated railway safety system.')
 
-st.caption('TNR / APPLIED AI')
-st.title('Every stop. Better informed.')
-st.markdown('Explore incident risk from service conditions, passenger demand and weather.')
+with st.container(key='rail_hero'):
+    st.title('Rail Incident Insights', anchor=False)
+    st.markdown('**Every stop. A more informed decision.**')
+    st.markdown('Explore incident risk from service conditions, passenger demand and weather. '
+                'Turn model estimates into informed human review.')
 with st.container(horizontal=True):
     st.badge('Saved model', icon=':material/model_training:', color='blue')
     st.badge('Human review required', icon=':material/verified_user:', color='orange')

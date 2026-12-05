@@ -6,8 +6,8 @@ gatherUsageStats = false
 
 [theme]
 font = "sans-serif"
-baseRadius = "10px"
-buttonRadius = "8px"
+baseRadius = "14px"
+buttonRadius = "10px"
 headingFontWeights = [700, 600, 600, 600, 600, 600]
 headingFontSizes = ["2.7rem", "1.8rem", "1.2rem", "1rem", "0.9rem", "0.8rem"]
 metricValueFontSize = "2.4rem"
@@ -17,8 +17,8 @@ paddingBottom = "2rem"
 
 [theme.light]
 primaryColor = "#0F766E"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F1F5F9"
+backgroundColor = "#F5F8FA"
+secondaryBackgroundColor = "#EAF1F5"
 textColor = "#102A43"
 borderColor = "#CBD5E1"
 linkColor = "#0F766E"
