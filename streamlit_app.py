@@ -1,0 +1,177 @@
+"""Streamlit interface for the saved TNR model. AI-assisted coursework code."""
+import io
+import json
+import pandas as pd
+import streamlit as st
+from prediction import SETTINGS, load_pipeline, predict_frame, monitoring_summary
+
+st.set_page_config(page_title='TNR incident prediction', page_icon=':material/train:', layout='wide')
+st.title('TNR incident prediction')
+st.caption('Assess a station stop using passenger demand, service and weather conditions.')
+st.info('Coursework demonstration. Predictions support human review and are not a validated railway safety system.')
+
+for name, value in {'events': [], 'single_result': None, 'batch_result': None}.items():
+    if name not in st.session_state:
+        st.session_state[name] = value
+
+
+@st.cache_resource(max_entries=1)
+def cached_pipeline():
+    return load_pipeline()
+
+
+def remember(event):
+    st.session_state.events = (st.session_state.events + [event])[-50:]
+
+
+def category(label, field):
+    values = SETTINGS['categories'][field]
+    default = SETTINGS['example'][field]
+    return st.selectbox(label, values, index=values.index(default), key='input_'+field)
+
+
+def numeric(label, field, minimum=None, maximum=None, integer=False):
+    value = SETTINGS['example'][field]
+    if integer:
+        return st.number_input(label, min_value=minimum, max_value=maximum,
+                               value=int(value), step=1, key='input_'+field)
+    return st.number_input(label, min_value=float(minimum) if minimum is not None else None,
+                           max_value=float(maximum) if maximum is not None else None,
+                           value=float(value), step=0.1, key='input_'+field)
+
+
+view = st.segmented_control('Workspace', ['Single prediction', 'Batch prediction', 'Session monitoring', 'Model information'],
+                            default='Single prediction', key='view')
+
+if view == 'Single prediction':
+    st.subheader('Enter station conditions')
+    st.caption('Inputs start with synthetic demonstration values. Review all fields before submitting.')
+    with st.form('prediction_form'):
+        row = {}
+        st.markdown('#### Route and schedule')
+        a, b, c = st.columns(3)
+        with a:
+            row['origin'] = category('Origin station code', 'origin')
+            row['location'] = category('Prediction station code', 'location')
+            row['train_route_id'] = category('Route code', 'train_route_id')
+            row['origin_part_of_day'] = category('Departure period', 'origin_part_of_day')
+        with b:
+            row['dest'] = category('Destination station code', 'dest')
+            row['location_hour'] = numeric('Station hour (0-23)', 'location_hour', 0, 23, integer=True)
+            row['train_service'] = numeric('Service code', 'train_service', 0, integer=True)
+            row['dest_part_of_day'] = category('Arrival period', 'dest_part_of_day')
+        with c:
+            row['year'] = numeric('Year', 'year', 2000, 2100, integer=True)
+            row['month'] = category('Month', 'month')
+            row['day'] = category('Weekday', 'day')
+        st.markdown('#### Passenger demand')
+        a, b = st.columns(2)
+        with a:
+            row['on_train_bookings'] = numeric('Boarding bookings', 'on_train_bookings', 0)
+            row['on_train_forecast'] = numeric('Boarding forecast', 'on_train_forecast', 0)
+        with b:
+            row['off_train_bookings'] = numeric('Alighting bookings', 'off_train_bookings', 0)
+            row['off_train_forecast'] = numeric('Alighting forecast', 'off_train_forecast', 0)
+        with st.expander('Weather conditions', expanded=False):
+            st.caption('Weather units follow the dataset assumptions: temperature in Celsius, pressure in hPa, wind in m/s and precipitation in mm.')
+            a, b, c = st.columns(3)
+            with a:
+                row['weather_main'] = category('Weather category', 'weather_main')
+                row['temp'] = numeric('Temperature', 'temp')
+                row['feels_like'] = numeric('Feels-like temperature', 'feels_like')
+                row['temp_min'] = numeric('Minimum temperature', 'temp_min')
+            with b:
+                row['temp_max'] = numeric('Maximum temperature', 'temp_max')
+                row['pressure'] = numeric('Air pressure', 'pressure', 0)
+                row['humidity'] = numeric('Humidity (%)', 'humidity', 0, 100)
+                row['wind_speed'] = numeric('Wind speed', 'wind_speed', 0)
+            with c:
+                row['rain_1h'] = numeric('Rain in the last hour', 'rain_1h', 0)
+                row['snow_1h'] = numeric('Snow in the last hour', 'snow_1h', 0)
+                row['clouds_all'] = numeric('Cloud cover (%)', 'clouds_all', 0, 100)
+        submitted = st.form_submit_button('Predict incident risk', type='primary', icon=':material/analytics:', key='predict_single')
+    if submitted:
+        try:
+            result, notices, event = predict_frame(pd.DataFrame([row]), cached_pipeline())
+            st.session_state.single_result = (result, notices)
+            remember(event)
+        except ValueError as error:
+            st.session_state.single_result = None
+            st.error(str(error))
+    if st.session_state.single_result is not None:
+        result, notices = st.session_state.single_result
+        st.subheader('Last submitted prediction')
+        with st.container(horizontal=True):
+            st.metric('Estimated incident probability', f"{result.iloc[0].incident_probability:.1%}", border=True)
+            st.metric('Decision threshold', f"{SETTINGS['threshold']:.2%}", border=True)
+        if result.iloc[0].decision == 'Review suggested':
+            st.warning('Review suggested: this record meets the model alert threshold.')
+        else:
+            st.success('Below alert threshold. This does not guarantee that no incident will occur.')
+        for notice in notices:
+            st.warning(notice)
+
+elif view == 'Batch prediction':
+    st.subheader('Predict from a CSV')
+    st.caption('Up to 1,000 records and 2 MB. Upload the input columns in the template; results contain row numbers rather than your input data.')
+    template = pd.DataFrame([SETTINGS['example']]).to_csv(index=False)
+    st.download_button('Download synthetic input template', template, 'tnr_input_template.csv', mime='text/csv', key='template')
+    with st.form('batch_form'):
+        uploaded = st.file_uploader('Input CSV', type=['csv'], key='input_csv')
+        submitted = st.form_submit_button('Predict batch', type='primary', key='predict_batch')
+    if submitted:
+        st.session_state.batch_result = None
+        if uploaded is None:
+            st.error('Choose a CSV file first.')
+        elif uploaded.size > 2*1024*1024:
+            st.error('The file must be no larger than 2 MB.')
+        else:
+            try:
+                data = pd.read_csv(io.BytesIO(uploaded.getvalue()), nrows=1001)
+                result, notices, event = predict_frame(data, cached_pipeline())
+                st.session_state.batch_result = (result, notices)
+                remember(event)
+            except (ValueError, UnicodeError, pd.errors.ParserError) as error:
+                st.error(str(error))
+    if st.session_state.batch_result is not None:
+        result, notices = st.session_state.batch_result
+        for notice in notices:
+            st.warning(notice)
+        st.dataframe(result, hide_index=True, alt='Incident probability and alert decision for each uploaded record.')
+        st.download_button('Download predictions', result.to_csv(index=False), 'tnr_predictions.csv', mime='text/csv', key='download_predictions')
+
+elif view == 'Session monitoring':
+    st.subheader('Session monitoring')
+    st.caption('Only your latest 50 prediction requests in this session. Refreshing or leaving may reset these records; download the summary to retain it.')
+    summary, drift = monitoring_summary(st.session_state.events)
+    if not summary:
+        st.info('Make a prediction to see session monitoring.')
+    else:
+        with st.container(horizontal=True):
+            st.metric('Records processed', f"{summary['records']:,}", border=True)
+            st.metric('Alert rate', f"{summary['alert_rate']:.1%}", border=True)
+            st.metric('95th percentile request time', f"{summary['p95_latency_ms']:.0f} ms", border=True)
+        st.dataframe(drift.round(4), hide_index=True, alt='Input distribution changes and missing-value rates compared with development data.')
+        st.caption('PSI above 0.2 or missingness more than 5 percentage points above baseline triggers review after 200 records. These are illustrative thresholds.')
+        if (drift.Status == 'Review input changes').any():
+            st.warning('Some inputs differ from the development data. Review data quality before relying on these predictions.')
+        st.dataframe(pd.DataFrame({'Field':list(summary['unknown_category_rates']),
+                                   'Unseen category rate':list(summary['unknown_category_rates'].values())}),
+                     hide_index=True, alt='Rate of previously unseen station and weather categories in this session.')
+        report = json.dumps({'summary':summary, 'drift':drift.to_dict('records'), 'run_id':SETTINGS['run_id']}, indent=2)
+        st.download_button('Download monitoring summary', report, 'tnr_monitoring.json', mime='application/json', key='download_monitoring')
+    st.info('Live accuracy cannot be measured here because verified incident outcomes are not collected.')
+
+else:
+    st.subheader('Model information')
+    st.markdown('Random Forest with training-fitted preprocessing and a development-selected F2 threshold. Training data covers 2023-2024 and the Azuma train class.')
+    metrics = SETTINGS['test_metrics']
+    st.markdown('#### Held-out test performance')
+    with st.container(horizontal=True):
+        st.metric('Incident recall', f"{metrics['recall']:.1%}", border=True)
+        st.metric('Alert precision', f"{metrics['precision']:.1%}", border=True)
+        st.metric('Average precision', f"{metrics['AP']:.3f}", border=True)
+    st.warning('The selected threshold detects more incidents but produces many false alerts. Performance on future services and other train classes is unverified.')
+    st.markdown('The probability is a model estimate, not a calibrated guarantee. Use only information available before an incident. Weather units and feature timing need confirmation from the original data documentation.')
+    st.caption('Model run: '+SETTINGS['run_id'])
+    st.caption('No retraining occurs in this app. Uploaded records are processed in memory; session monitoring stores aggregates only.')
