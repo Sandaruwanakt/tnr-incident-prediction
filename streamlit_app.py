@@ -61,6 +61,25 @@ def numeric(label, field, minimum=None, maximum=None, integer=False):
 view = st.segmented_control('Workspace', ['Single prediction', 'Batch prediction', 'Session monitoring', 'Model information'],
                             default='Single prediction', key='view', required=True, width='stretch')
 
+if view != 'Session monitoring':
+    metrics = SETTINGS['test_metrics']
+    test_records = sum(int(metrics[name]) for name in ('TN', 'FP', 'FN', 'TP'))
+    with st.container(border=True):
+        st.subheader('Model performance and alert trade-off', icon=':material/query_stats:')
+        st.caption(f"Held-out test set: {test_records:,} records | Alert threshold: {SETTINGS['threshold']:.2%}")
+        with st.grid(3):
+            st.metric('Incident recall', f"{metrics['recall']:.1%}", border=True,
+                      help='Percentage of actual incidents that triggered an alert.')
+            st.metric('Alert precision', f"{metrics['precision']:.1%}", border=True,
+                      help='Percentage of alerts that corresponded to actual incidents.')
+            st.metric('Alerts per 100 records', f"About {metrics['alert_rate'] * 100:.0f}", border=True,
+                      help='Test-set alert rate, rounded to a whole number per 100 records.')
+        st.write('The model detected about 82 of every 100 actual incidents, but only about '
+                 '23 of every 100 alerts corresponded to an incident. Most alerts were false alarms.')
+        st.caption('Staff would need to review roughly half of all records at this threshold. '
+                   'Check that review capacity can support this workload. These are test-set results; '
+                   'future performance and alert volume may differ.')
+
 if view == 'Single prediction':
     st.subheader('Assess a station stop', icon=':material/train:')
     st.caption('Inputs start with synthetic demonstration values. Review all fields before submitting.')
@@ -203,11 +222,7 @@ else:
     st.subheader('Understand the model', icon=':material/model_training:')
     st.markdown('Random Forest with training-fitted preprocessing and a development-selected F2 threshold. Training data covers 2023-2024 and the Azuma train class.')
     metrics = SETTINGS['test_metrics']
-    st.markdown('#### Held-out test performance')
-    with st.grid(3):
-        st.metric('Incident recall', f"{metrics['recall']:.1%}", border=True)
-        st.metric('Alert precision', f"{metrics['precision']:.1%}", border=True)
-        st.metric('Average precision', f"{metrics['AP']:.3f}", border=True)
+    st.metric('Average precision', f"{metrics['AP']:.3f}", border=True)
     st.warning('The selected threshold detects more incidents but produces many false alerts. Performance on future services and other train classes is unverified.')
     st.markdown('The probability is a model estimate, not a calibrated guarantee. Use only information available before an incident. Weather units and feature timing need confirmation from the original data documentation.')
     st.caption('Model run: '+SETTINGS['run_id'])
