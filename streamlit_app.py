@@ -193,8 +193,29 @@ elif view == 'Batch prediction':
         result, notices = st.session_state.batch_result
         for notice in notices:
             st.warning(notice)
-        st.dataframe(result, hide_index=True, alt='Incident probability and alert decision for each uploaded record.')
-        st.download_button('Download predictions', result.to_csv(index=False), 'tnr_predictions.csv', mime='text/csv', key='download_predictions')
+        st.subheader('Batch results')
+        alerts = result['decision'].eq('Review suggested')
+        with st.grid(3):
+            st.metric('Total records', f'{len(result):,}', border=True)
+            st.metric('Alerts', f'{int(alerts.sum()):,}', border=True)
+            st.metric('Percentage flagged', f'{alerts.mean():.1%}', border=True)
+        st.caption('Summary covers the entire last predicted batch, regardless of the filters below.')
+        alerts_only = st.toggle('Show alerts only', key='batch_alerts_only')
+        order = st.selectbox('Sort results', ['Original row order', 'Highest probability first',
+                                            'Lowest probability first'], key='batch_sort')
+        visible = result.loc[alerts].copy() if alerts_only else result.copy()
+        if order != 'Original row order':
+            visible = visible.sort_values('incident_probability',
+                                          ascending=order == 'Lowest probability first', kind='stable')
+        st.caption(f'Showing {len(visible):,} of {len(result):,} records. '
+                   'The record column keeps the original input record number (1-based, excluding the CSV header and blank lines). '
+                   'Use Sort results to set the download order.')
+        if visible.empty:
+            st.info('No alerts in this batch. Turn off Show alerts only to see all records.')
+        st.dataframe(visible, hide_index=True, alt='Filtered batch probabilities and decisions with original input record numbers.')
+        st.download_button('Download filtered results', visible.to_csv(index=False), 'tnr_filtered_predictions.csv',
+                           mime='text/csv', key='download_filtered_predictions', disabled=visible.empty)
+        st.download_button('Download all predictions', result.to_csv(index=False), 'tnr_predictions.csv', mime='text/csv', key='download_predictions')
 
 elif view == 'Session monitoring':
     st.subheader('Monitor this session', icon=':material/monitoring:')
