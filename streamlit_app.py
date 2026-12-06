@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 from prediction import SETTINGS, load_pipeline, predict_frame, monitoring_summary
+from model_walkthrough import render_walkthrough
 
 st.set_page_config(page_title='Rail Incident Insights', page_icon=':material/train:', layout='wide')
 
@@ -33,7 +34,7 @@ st.html(f'''<style>
 .st-key-rail_hero h1 {{ color: #ffffff; letter-spacing: -.035em; }}
 .st-key-rail_hero p {{ color: #e2edf4; max-width: 38rem; font-size: 1.08rem; }}
 .st-key-performance_panel, .st-key-prediction_form, .st-key-prediction_output,
-.st-key-batch_form {{ background: rgba(10,28,44,.94); border-radius: 16px; }}
+.st-key-batch_form, .st-key-viva_content {{ background: rgba(10,28,44,.94); border-radius: 16px; }}
 .st-key-prediction_form {{ padding: 1.5rem; border: 1px solid #486478; }}
 </style>''')
 with st.container(key='rail_workspace'):
@@ -273,14 +274,7 @@ with st.container(key='rail_workspace'):
         st.info('Live accuracy cannot be measured here because verified incident outcomes are not collected.')
 
     else:
-        st.subheader('Understand the model', icon=':material/model_training:')
-        st.markdown('Random Forest with training-fitted preprocessing and a development-selected F2 threshold. Training data covers 2023-2024 and the Azuma train class.')
-        metrics = SETTINGS['test_metrics']
-        st.metric('Average precision', f"{metrics['AP']:.3f}", border=True)
-        st.warning('The selected threshold detects more incidents but produces many false alerts. Performance on future services and other train classes is unverified.')
-        st.markdown('The probability is a model estimate, not a calibrated guarantee. Use only information available before an incident. Weather units and feature timing need confirmation from the original data documentation.')
-        st.caption('Model run: '+SETTINGS['run_id'])
-        st.caption('No retraining occurs in this app. Uploaded records are processed in memory; session monitoring stores aggregates only.')
+        render_walkthrough(SETTINGS)
 
     st.space('small')
     st.caption('TNR incident prediction | MSc Applied AI | Estimates support review, not safety decisions.')

@@ -1,0 +1,78 @@
+{
+  "traffic": "SIMULATED - development records plus deliberate forecast shift",
+  "normal_snapshot": {
+    "run_id": "v1_20261205T043147_017417Z",
+    "requests": 3,
+    "records": 302,
+    "window": "Latest 1000 accepted requests for this model run",
+    "alert_rate": 0.4867549668874172,
+    "mean_probability": 0.14491188405932987,
+    "request_latency_p95_ms": 102.58761999430135,
+    "unknown_category_rates": {
+      "origin": 0.0,
+      "dest": 0.0,
+      "location": 0.0,
+      "weather_main": 0.0
+    },
+    "drift": {
+      "temp": {
+        "psi": 0.022903587149832733,
+        "missing_rate": 0.016556291390728478,
+        "baseline_missing_rate": 0.009675241881047026,
+        "review_flag": false
+      },
+      "on_train_forecast": {
+        "psi": 0.027344276045658276,
+        "missing_rate": 0.0,
+        "baseline_missing_rate": 0.0,
+        "review_flag": false
+      },
+      "humidity": {
+        "psi": 0.02340680540798788,
+        "missing_rate": 0.0,
+        "baseline_missing_rate": 0.0,
+        "review_flag": false
+      }
+    },
+    "minimum_records_for_drift_flag": 200,
+    "note": "PSI 0.2 and missing-rate +5pp are illustrative review triggers, not calibrated guarantees. No ground-truth labels are logged; accuracy and concept drift cannot be measured here."
+  },
+  "after_shift_snapshot": {
+    "run_id": "v1_20261205T043147_017417Z",
+    "requests": 4,
+    "records": 602,
+    "window": "Latest 1000 accepted requests for this model run",
+    "alert_rate": 0.7425249169435216,
+    "mean_probability": 0.1876836639594872,
+    "request_latency_p95_ms": 103.16311999486061,
+    "unknown_category_rates": {
+      "origin": 0.0,
+      "dest": 0.0,
+      "location": 0.0,
+      "weather_main": 0.0
+    },
+    "drift": {
+      "temp": {
+        "psi": 0.02309235962730828,
+        "missing_rate": 0.014950166112956811,
+        "baseline_missing_rate": 0.009675241881047026,
+        "review_flag": false
+      },
+      "on_train_forecast": {
+        "psi": 1.0834529853610242,
+        "missing_rate": 0.0,
+        "baseline_missing_rate": 0.0,
+        "review_flag": true
+      },
+      "humidity": {
+        "psi": 0.0225716458905264,
+        "missing_rate": 0.0,
+        "baseline_missing_rate": 0.0,
+        "review_flag": false
+      }
+    },
+    "minimum_records_for_drift_flag": 200,
+    "note": "PSI 0.2 and missing-rate +5pp are illustrative review triggers, not calibrated guarantees. No ground-truth labels are logged; accuracy and concept drift cannot be measured here."
+  },
+  "checks": "Real HTTP health/predict, direct prediction agreement, invalid input rejection, nullable temperature, drift flag"
+}
