@@ -7,8 +7,10 @@ import streamlit as st
 ASSETS = Path(__file__).parent / 'assets' / 'walkthrough'
 
 
-def chart(name, caption):
-    st.image(str(ASSETS / f'{name}.png'), caption=caption, alt=caption, width='stretch')
+def chart(name, caption, compact=False):
+    with st.container(horizontal_alignment='center'):
+        st.image(str(ASSETS / f'{name}.png'), caption=caption, alt=caption,
+                 width=620 if compact else 'stretch')
 
 
 def render_walkthrough(settings):
@@ -36,12 +38,12 @@ def render_walkthrough(settings):
                 ['Reserve the test set', '79,998 development records and 20,000 test records; stratified split, random seed 42.'],
             ], columns=pd.Series(['Action', 'What we did'])), hide_index=True, alt='Data preparation actions and observed quality findings.')
             st.caption('Temperature correction assumes the three temperature fields use comparable units and conditions. Missing numeric inputs are imputed later inside the model pipeline.')
-            st.success('Viva takeaway: I corrected a defined inconsistency without deleting potentially useful records, and reserved test data before model development.')
+            st.success('Key take away: Correct inconsistent temperatures, keep the records, and hold back test data before training.')
         elif step == steps[1]:
             st.subheader('Task 2 · Explore the development data')
             st.write('Summary statistics and charts helped us understand demand, weather and incident patterns. These analyses used the development set.')
-            chart('class_balance', 'Only 14.61% of development records contain an incident: the classes are imbalanced.')
-            st.info('Predicting “no incident” every time would be about 85.39% accurate, but would detect no incidents. Accuracy alone is therefore misleading.')
+            chart('class_balance', 'Incident and non-incident records in the development set.', compact=True)
+            st.write('About 15 in every 100 records contain an incident. A model that always predicts no incident would score 85.39% accuracy while missing every incident, so accuracy alone is not useful here.')
             topic = st.selectbox('Explore a finding', ['Passenger demand', 'Temperature', 'Feature relationships', 'Station comparisons'], key='viva_eda')
             figures = {
                 'Passenger demand': ('bookings', 'Booking counts have a long upper tail; unusually busy services were retained.'),
@@ -49,9 +51,16 @@ def render_walkthrough(settings):
                 'Feature relationships': ('correlations', 'Related measurements can carry overlapping information. Correlation does not establish cause.'),
                 'Station comparisons': ('stations', 'Incident rates and sample sizes differ between stations; this motivates subgroup evaluation.'),
             }
-            chart(*figures[topic])
+            chart(*figures[topic], compact=True)
+            interpretations = {
+                'Passenger demand': 'The median is 20 bookings, while the mean is 48.5. A small number of busy services pulls the average up. Only 2.13% exceed 300 bookings; these were kept because a high count alone does not indicate an error.',
+                'Temperature': 'The median is 13.19 degrees C, with recorded values from -6.98 to 32.61 after cleaning. The plot excludes 774 missing development readings, which are handled by the training-fitted imputer.',
+                'Feature relationships': 'Bookings and their forecast are strongly related (r = 0.982), as are temperature and feels-like temperature (r = 0.991). These pairs contain overlapping information; the correlations do not tell us what causes incidents.',
+                'Station comparisons': 'The recorded incident rate ranges from 6.35% at WKF to 38.31% at LDS. Performance should therefore be checked by station. These differences alone do not show that a station causes incidents.',
+            }
+            st.write(interpretations[topic])
             st.caption('The dataset covers Azuma services in 2023–2024. Results cannot automatically be generalised to other train classes or future services.')
-            st.success('Viva takeaway: Class imbalance led me to prioritise incident detection and precision–recall metrics, rather than accuracy alone.')
+            st.success('Key take away: Class imbalance led me to prioritise incident detection and precision–recall metrics, rather than accuracy alone.')
         elif step == steps[2]:
             st.subheader('Task 3 · Turn raw inputs into model features')
             st.markdown('**Raw inputs → consistency checks → derived features → imputation → encoding and scaling → model**')
@@ -66,7 +75,7 @@ def render_walkthrough(settings):
             st.metric('Transformed model inputs', '214')
             st.write('Each cross-validation training fold learns its own imputation, encoding and scaling. Validation and test records do not teach these transformations.')
             st.warning('The passenger-exchange feature had a sensible domain rationale, but removing it improved development AP by about 0.0032 in a diagnostic comparison. We report that honestly; it was not proven to improve prediction.')
-            st.success('Viva takeaway: The pipeline keeps preparation reproducible and prevents validation data from influencing learned transformations.')
+            st.success('Key take away: The pipeline keeps preparation reproducible and prevents validation data from influencing learned transformations.')
         elif step == steps[3]:
             st.subheader('Task 4 · Train, tune and select a model')
             st.write('Logistic Regression provides a simple linear baseline. Random Forest can learn nonlinear relationships and interactions between inputs.')
@@ -82,7 +91,7 @@ def render_walkthrough(settings):
             st.write('AP means average precision: a summary of precision across recall levels. Random Forest won on development validation AP (0.3677 versus 0.3237), before test evaluation.')
             st.warning('The forest’s training AP was much higher than validation AP, suggesting overfitting. Stratification preserves class proportions but does not separate repeated services into independent groups.')
             st.markdown('**Reproducibility evidence:** saved experiment logs, fixed seed, preprocessing assertions, prediction-shape checks, and model files with version identifiers.')
-            st.success('Viva takeaway: I compared two model families fairly using the same folds and selected the forest using development evidence.')
+            st.success('Key take away: Random Forest had the better validation score, so it was selected before looking at test results.')
         else:
             st.subheader('Task 5 · Evaluate, deploy and monitor')
             st.write('Development out-of-fold predictions selected an F2 threshold, which gives more importance to recall than precision. Model choice and thresholds were fixed before the final test evaluation.')
@@ -111,6 +120,6 @@ def render_walkthrough(settings):
                 alt='Simulated monitoring test: boarding forecast distribution shift triggered review.')
             st.caption('Simulation evidence, not live production traffic. Illustrative triggers: PSI above 0.2 or missingness up by 5 percentage points, after at least 200 records. The second snapshot is cumulative.')
             st.info('Verified outcomes are not collected, so live accuracy and concept drift cannot be measured. Next steps: collect outcomes, validate on grouped/time-based splits, and assess probability calibration and staff workload.')
-            st.success('Viva takeaway: The model supports human review. Deployment is demonstrated, but reliable operational use needs further validation and outcome-based monitoring.')
+            st.success('Key take away: The model supports human review. Deployment is demonstrated, but reliable operational use needs further validation and outcome-based monitoring.')
     st.caption('Charts and aggregate outputs exported from the verified notebook run v1_20261205T043147_017417Z. '
                'Deployed model version: ' + settings['run_id'] + '. The reproducibility rerun matched its test metrics; no retraining occurs in this app.')
